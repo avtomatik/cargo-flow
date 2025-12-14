@@ -1,0 +1,317 @@
+import uuid
+from enum import Enum as PyEnum
+
+from sqlalchemy import (Column, Date, DateTime, Enum, Float, ForeignKey,
+                        Integer, Numeric, String, UniqueConstraint, func)
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.ext.declarative import declarative_base
+from sqlalchemy.orm import relationship
+
+Base = declarative_base()
+
+
+class DocumentCategory(PyEnum):
+    """
+    Enum for Document Categories
+    """
+
+    CLASS_CERTIFICATE = "Class Certificate"
+    CLASS_REPORT = "Class Report"
+    HM_POLICY = "H M Policy"
+    PI_POLICY = "P I Policy"
+    Q88 = "Q88"
+
+
+class BillOfLading(Base):
+    """
+    **BillOfLading Model** - Represents bills of lading associated with the
+    shipment.
+    """
+
+    __tablename__ = "bill_of_ladings"
+
+    id = Column(Integer, primary_key=True, index=True)
+    shipment_id = Column(
+        UUID(as_uuid=True), ForeignKey("shipments.uuid"), nullable=False
+    )
+    number = Column(String(255), nullable=False)
+    date = Column(Date, nullable=False)
+    product = Column(String(255), nullable=False)
+    quantity_mt = Column(Numeric(10, 2), nullable=False)
+    quantity_bbl = Column(Numeric(10, 2), nullable=True)
+    price_per_unit = Column(Numeric(10, 2), nullable=True)
+    currency = Column(String(3), nullable=False)
+    exchange_rate = Column(Numeric(10, 4), nullable=True)
+
+    shipment = relationship("Shipment", back_populates="bill_of_ladings")
+
+    def __repr__(self):
+        return (
+            f"<BillOfLading(number='{self.number}', "
+            f"shipment_id='{self.shipment_id}', product='{self.product}', "
+            f"quantity_mt={self.quantity_mt}, currency='{self.currency}')>"
+        )
+
+
+class Chain(Base):
+    """
+    **Chain Model** - Represents a series of shipments.
+    """
+
+    __tablename__ = "chains"
+
+    id = Column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+        unique=True,
+        nullable=False,
+    )
+    created_at = Column(DateTime, server_default=func.now(), nullable=False)
+    status = Column(String(20), default="OPEN")  # OPEN, COMPLETED, CANCELLED
+
+    # One-to-many relationship with shipments (a chain can have multiple shipments)  # noqa: E501
+    shipments = relationship("Shipment", backref="chain")
+
+    def __repr__(self):
+        return f"<Chain(id='{self.id}', status='{self.status}')>"
+
+
+class Company(Base):
+    """
+    **Company Model** - Represents a company (could be the provider or insured).  # noqa: E501
+    """
+
+    __tablename__ = "companies"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(255), nullable=False, unique=True)
+    address = Column(String(255), nullable=True)
+    country = Column(String(64), nullable=False)
+
+    operators = relationship("Operator", backref="company")
+    vessels = relationship("Vessel", backref="company")
+    policies_provided = relationship(
+        "Policy", foreign_keys="Policy.provider_id", backref="provider"
+    )
+    policies_insured = relationship(
+        "Policy", foreign_keys="Policy.insured_id", backref="insured"
+    )
+
+    def __repr__(self):
+        return f"<Company(name='{self.name}', country='{self.country}')>"
+
+
+class Coverage(Base):
+    """
+    **Coverage Model** - Represents marine cargo insurance associated with the
+    shipment.
+    """
+
+    __tablename__ = "coverages"
+
+    id = Column(Integer, primary_key=True, index=True)
+    shipment_id = Column(
+        UUID(as_uuid=True), ForeignKey("shipments.uuid"), nullable=False
+    )
+    policy_id = Column(Integer, ForeignKey("policies.id"), nullable=True)
+    value_margin = Column(Float, nullable=False)
+
+    debit_note = Column(String(255), default="#")
+    ordinary_risks_rate = Column(Numeric(5, 4), default=0.0)
+    war_risks_rate = Column(Numeric(5, 4), default=0.0)
+    date = Column(Date, nullable=False)
+
+    shipment = relationship("Shipment", back_populates="coverages")
+    policy = relationship("Policy", backref="coverages")
+
+    __table_args__ = (UniqueConstraint("shipment_id", name="uq_shipment_id"),)
+
+    def __repr__(self):
+        return (
+            f"<Coverage(shipment_id='{self.shipment_id}', "
+            f"policy_id='{self.policy_id}', value_margin={self.value_margin}, "
+            f"ordinary_risks_rate={self.ordinary_risks_rate})>"
+        )
+
+
+class Document(Base):
+    """
+    **Document Model** - Represents documents related to vessels and shipments.
+    """
+
+    __tablename__ = "documents"
+
+    id = Column(Integer, primary_key=True, index=True)
+    filename = Column(String(255), nullable=True)
+    category = Column(Enum(DocumentCategory), nullable=False)
+    vessel_id = Column(Integer, ForeignKey("vessels.id"), nullable=False)
+    provider_id = Column(Integer, ForeignKey("companies.id"), nullable=True)
+    number = Column(String(64), nullable=True)
+    date = Column(DateTime, nullable=False)
+
+    vessel = relationship("Vessel", backref="documents")
+    provider = relationship("Company", backref="documents")
+
+    def __repr__(self):
+        return (
+            f"<Document(filename='{self.filename}', "
+            f"category='{self.category.name}', vessel_id={self.vessel_id}, "
+            f"provider_id={self.provider_id}, number='{self.number}', "
+            f"date={self.date})>"
+        )
+
+
+class Operator(Base):
+    """
+    **Operator Model** - Represents an individual or entity responsible for
+    the shipment.
+    """
+
+    __tablename__ = "operators"
+
+    id = Column(Integer, primary_key=True, index=True)
+    first_name = Column(String(64), nullable=False)
+    last_name = Column(String(64), nullable=False)
+    company_id = Column(Integer, ForeignKey("companies.id"), nullable=False)
+
+    company = relationship("Company", backref="operators")
+
+    def __repr__(self):
+        return (
+            f"<Operator(first_name='{self.first_name}', "
+            f"last_name='{self.last_name}')>"
+        )
+
+
+class Policy(Base):
+    """
+    **Policy Model** - Represents a marine cargo insurance policy.
+    """
+
+    __tablename__ = "policies"
+
+    id = Column(Integer, primary_key=True, index=True)
+    provider_id = Column(Integer, ForeignKey("companies.id"))
+    insured_id = Column(Integer, ForeignKey("companies.id"))
+    number = Column(String(255), nullable=False)
+    inception = Column(DateTime, nullable=False)
+    expiry = Column(DateTime, nullable=True)
+
+    provider = relationship("Company", foreign_keys=[provider_id])
+    insured = relationship("Company", foreign_keys=[insured_id])
+
+    def __repr__(self):
+        return (
+            f"<Policy(number='{self.number}', "
+            f"provider_id='{self.provider_id}', "
+            f"insured_id='{self.insured_id}')>"
+        )
+
+
+class Port(Base):
+    """
+    **Port Model** - Represents a port with its location and regions.
+    """
+
+    __tablename__ = "ports"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(64), nullable=False)
+    country = Column(String(64), nullable=False)
+    region = Column(String(64), nullable=True)
+
+    # Relationships to shipments
+    loadport_shipments = relationship(
+        "Shipment",
+        foreign_keys="Shipment.loadport_id",
+        back_populates="loadport",
+    )
+    disport_shipments = relationship(
+        "Shipment",
+        foreign_keys="Shipment.disport_id",
+        back_populates="disport",
+    )
+
+    @property
+    def location(self):
+        return f"{self.name}, {self.country}"
+
+    def __repr__(self):
+        return f"<Port(name='{self.name}', country='{self.country}')>"
+
+
+class Shipment(Base):
+    """
+    **Shipment Model** - Represents the shipment (including company reference, ports, and chain).  # noqa: E501
+    """
+
+    __tablename__ = "shipments"
+
+    # Local company ID (deal_number) - not unique but indexed
+    deal_number = Column(Integer, index=True)  # Indexed for fast lookups
+
+    # UUID for durable, global tracking
+    uuid = Column(
+        UUID(as_uuid=True), default=uuid.uuid4, unique=True, nullable=False
+    )
+
+    # Foreign Keys
+    vessel_id = Column(Integer, ForeignKey("vessels.id"), nullable=False)
+    loadport_id = Column(Integer, ForeignKey("ports.id"), nullable=False)
+    disport_id = Column(Integer, ForeignKey("ports.id"), nullable=False)
+    operator_id = Column(Integer, ForeignKey("operators.id"), nullable=False)
+    chain_id = Column(
+        UUID(as_uuid=True), ForeignKey("chains.id"), nullable=False
+    )
+
+    # Relationships
+    vessel = relationship("Vessel", backref="shipments")
+    loadport = relationship(
+        "Port", foreign_keys=[loadport_id], back_populates="loadport_shipments"
+    )
+    disport = relationship(
+        "Port", foreign_keys=[disport_id], back_populates="disport_shipments"
+    )
+    operator = relationship("Operator", backref="shipments")
+    chain = relationship("Chain", backref="shipments")
+
+    # Related Models
+    bill_of_ladings = relationship("BillOfLading", back_populates="shipment")
+    coverages = relationship("Coverage", back_populates="shipment")
+
+    # Shipment state and timestamps
+    status = Column(
+        String(20), default="DRAFT"
+    )  # Could be DRAFT, VALIDATED, etc.
+    created_at = Column(DateTime, server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime, server_default=func.now(), nullable=False)
+
+    def __repr__(self):
+        return (
+            f"<Shipment(uuid='{self.uuid}', deal_number='{self.deal_number}', "
+            f"loadport='{self.loadport.name}', disport='{self.disport.name}')>"
+        )
+
+
+class Vessel(Base):
+    """
+    **Vessel Model** - Represents a vessel with IMO number, and vessel-specific
+    documents.
+    """
+
+    __tablename__ = "vessels"
+
+    id = Column(Integer, primary_key=True, index=True)
+    imo = Column(String(7), unique=True, nullable=False)  # 7-digit IMO number
+    name = Column(String(64), nullable=False)
+    date_built = Column(Date)
+    vessel_type = Column(String(64))
+    gross_tonnage = Column(Numeric(10, 2))
+    deadweight = Column(Numeric(10, 2))
+
+    # Documents associated with the vessel
+    documents = relationship("Document", backref="vessel")
+
+    def __repr__(self):
+        return f"<Vessel(imo='{self.imo}', name='{self.name}')>"
