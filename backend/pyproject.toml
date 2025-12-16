@@ -1,0 +1,14 @@
+[project]
+name = "cargo-flow-backend"
+version = "0.1.0"
+description = "CargoFlow is an integrated system for managing and processing shipment and vessel data, including data validation, background task processing, and automated report generation (PDF/DOCX). Built with FastAPI, Celery, RabbitMQ, PostgreSQL, Redis, and more."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.124.4",
+    "httpx>=0.28.1",
+    "psycopg[binary,pool]>=3.3.2",
+    "pytest>=9.0.2",
+    "sqlalchemy>=2.0.45",
+    "uvicorn>=0.38.0",
+]

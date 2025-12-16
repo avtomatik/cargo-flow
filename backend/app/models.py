@@ -1,13 +1,11 @@
 import uuid
 from enum import Enum as PyEnum
 
+from database import Base
 from sqlalchemy import (Column, Date, DateTime, Enum, Float, ForeignKey,
                         Integer, Numeric, String, UniqueConstraint, func)
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import relationship
-
-Base = declarative_base()
 
 
 class DocumentCategory(PyEnum):
