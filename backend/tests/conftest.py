@@ -42,7 +42,7 @@ def db_session():
 # =============================================================================
 @pytest.fixture
 def sample_operator(db_session):
-    op = Operator(first_name="John", last_name="Doe", company_id=1)
+    op = Operator(first_name="John", last_name="Doe")
     db_session.add(op)
     db_session.commit()
     db_session.refresh(op)

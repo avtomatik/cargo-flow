@@ -1,11 +1,12 @@
 import uuid
 from enum import Enum as PyEnum
 
-from database import Base
 from sqlalchemy import (Column, Date, DateTime, Enum, Float, ForeignKey,
                         Integer, Numeric, String, UniqueConstraint, func)
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
+
+from .database import Base
 
 
 class DocumentCategory(PyEnum):
@@ -69,7 +70,7 @@ class Chain(Base):
     status = Column(String(20), default="OPEN")  # OPEN, COMPLETED, CANCELLED
 
     # One-to-many relationship with shipments (a chain can have multiple shipments)  # noqa: E501
-    shipments = relationship("Shipment", backref="chain")
+    shipments = relationship("Shipment", back_populates="chain")
 
     def __repr__(self):
         return f"<Chain(id='{self.id}', status='{self.status}')>"
@@ -87,14 +88,14 @@ class Company(Base):
     address = Column(String(255), nullable=True)
     country = Column(String(64), nullable=False)
 
-    operators = relationship("Operator", backref="company")
-    vessels = relationship("Vessel", backref="company")
     policies_provided = relationship(
-        "Policy", foreign_keys="Policy.provider_id", backref="provider"
+        "Policy", foreign_keys="Policy.provider_id", back_populates="provider"
     )
     policies_insured = relationship(
-        "Policy", foreign_keys="Policy.insured_id", backref="insured"
+        "Policy", foreign_keys="Policy.insured_id", back_populates="insured"
     )
+
+    documents = relationship("Document", back_populates="provider")
 
     def __repr__(self):
         return f"<Company(name='{self.name}', country='{self.country}')>"
@@ -121,7 +122,7 @@ class Coverage(Base):
     date = Column(Date, nullable=False)
 
     shipment = relationship("Shipment", back_populates="coverages")
-    policy = relationship("Policy", backref="coverages")
+    policy = relationship("Policy", back_populates="coverages")
 
     __table_args__ = (UniqueConstraint("shipment_id", name="uq_shipment_id"),)
 
@@ -148,8 +149,8 @@ class Document(Base):
     number = Column(String(64), nullable=True)
     date = Column(DateTime, nullable=False)
 
-    vessel = relationship("Vessel", backref="documents")
-    provider = relationship("Company", backref="documents")
+    vessel = relationship("Vessel", back_populates="documents")
+    provider = relationship("Company", back_populates="documents")
 
     def __repr__(self):
         return (
@@ -171,9 +172,8 @@ class Operator(Base):
     id = Column(Integer, primary_key=True, index=True)
     first_name = Column(String(64), nullable=False)
     last_name = Column(String(64), nullable=False)
-    company_id = Column(Integer, ForeignKey("companies.id"), nullable=False)
 
-    company = relationship("Company", backref="operators")
+    shipments = relationship("Shipment", back_populates="operator")
 
     def __repr__(self):
         return (
@@ -198,6 +198,8 @@ class Policy(Base):
 
     provider = relationship("Company", foreign_keys=[provider_id])
     insured = relationship("Company", foreign_keys=[insured_id])
+
+    coverages = relationship("Coverage", back_populates="policy")
 
     def __repr__(self):
         return (
@@ -251,7 +253,11 @@ class Shipment(Base):
 
     # UUID for durable, global tracking
     uuid = Column(
-        UUID(as_uuid=True), default=uuid.uuid4, unique=True, nullable=False
+        UUID(as_uuid=True),
+        default=uuid.uuid4,
+        unique=True,
+        nullable=False,
+        primary_key=True,
     )
 
     # Foreign Keys
@@ -264,15 +270,15 @@ class Shipment(Base):
     )
 
     # Relationships
-    vessel = relationship("Vessel", backref="shipments")
+    vessel = relationship("Vessel", back_populates="shipments")
     loadport = relationship(
         "Port", foreign_keys=[loadport_id], back_populates="loadport_shipments"
     )
     disport = relationship(
         "Port", foreign_keys=[disport_id], back_populates="disport_shipments"
     )
-    operator = relationship("Operator", backref="shipments")
-    chain = relationship("Chain", backref="shipments")
+    operator = relationship("Operator", back_populates="shipments")
+    chain = relationship("Chain", back_populates="shipments")
 
     # Related Models
     bill_of_ladings = relationship("BillOfLading", back_populates="shipment")
@@ -308,8 +314,8 @@ class Vessel(Base):
     gross_tonnage = Column(Numeric(10, 2))
     deadweight = Column(Numeric(10, 2))
 
-    # Documents associated with the vessel
-    documents = relationship("Document", backref="vessel")
+    documents = relationship("Document", back_populates="vessel")
+    shipments = relationship("Shipment", back_populates="vessel")
 
     def __repr__(self):
         return f"<Vessel(imo='{self.imo}', name='{self.name}')>"

@@ -1,8 +1,9 @@
 from uuid import uuid4
 
-from models import Chain, Shipment
-from schemas import ShipmentCreate
 from sqlalchemy.orm import Session
+
+from .models import Chain, Shipment
+from .schemas import ShipmentCreate
 
 
 # =============================================================================

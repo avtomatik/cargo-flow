@@ -6,10 +6,7 @@ from .config import settings
 # =============================================================================
 # Engine
 # =============================================================================
-engine = create_engine(
-    settings.db_url,
-    pool_pre_ping=True,
-)
+engine = create_engine(settings.db_url, pool_pre_ping=True)
 
 # =============================================================================
 # Session
