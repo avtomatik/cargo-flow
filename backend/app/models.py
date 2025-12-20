@@ -31,7 +31,9 @@ class BillOfLading(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     shipment_id = Column(
-        UUID(as_uuid=True), ForeignKey("shipments.uuid"), nullable=False
+        UUID(as_uuid=True),
+        ForeignKey("shipments.uuid", ondelete="CASCADE"),
+        nullable=False,
     )
     number = Column(String(255), nullable=False)
     date = Column(Date, nullable=False)
@@ -42,7 +44,9 @@ class BillOfLading(Base):
     currency = Column(String(3), nullable=False)
     exchange_rate = Column(Numeric(10, 4), nullable=True)
 
-    shipment = relationship("Shipment", back_populates="bill_of_ladings")
+    shipment = relationship(
+        "Shipment", back_populates="bill_of_ladings", passive_deletes=True
+    )
 
     def __repr__(self):
         return (
@@ -111,9 +115,13 @@ class Coverage(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     shipment_id = Column(
-        UUID(as_uuid=True), ForeignKey("shipments.uuid"), nullable=False
+        UUID(as_uuid=True),
+        ForeignKey("shipments.uuid", ondelete="CASCADE"),
+        nullable=False,
     )
-    policy_id = Column(Integer, ForeignKey("policies.id"), nullable=True)
+    policy_id = Column(
+        Integer, ForeignKey("policies.id", ondelete="SET NULL"), nullable=True
+    )
     value_margin = Column(Float, nullable=False)
 
     debit_note = Column(String(255), default="#")
@@ -144,8 +152,12 @@ class Document(Base):
     id = Column(Integer, primary_key=True, index=True)
     filename = Column(String(255), nullable=True)
     category = Column(Enum(DocumentCategory), nullable=False)
-    vessel_id = Column(Integer, ForeignKey("vessels.id"), nullable=False)
-    provider_id = Column(Integer, ForeignKey("companies.id"), nullable=True)
+    vessel_id = Column(
+        Integer, ForeignKey("vessels.id", ondelete="CASCADE"), nullable=False
+    )
+    provider_id = Column(
+        Integer, ForeignKey("companies.id", ondelete="SET NULL"), nullable=True
+    )
     number = Column(String(64), nullable=True)
     date = Column(DateTime, nullable=False)
 
@@ -190,8 +202,12 @@ class Policy(Base):
     __tablename__ = "policies"
 
     id = Column(Integer, primary_key=True, index=True)
-    provider_id = Column(Integer, ForeignKey("companies.id"))
-    insured_id = Column(Integer, ForeignKey("companies.id"))
+    provider_id = Column(
+        Integer, ForeignKey("companies.id", ondelete="RESTRICT")
+    )
+    insured_id = Column(
+        Integer, ForeignKey("companies.id", ondelete="RESTRICT")
+    )
     number = Column(String(255), nullable=False)
     inception = Column(DateTime, nullable=False)
     expiry = Column(DateTime, nullable=True)
@@ -261,12 +277,24 @@ class Shipment(Base):
     )
 
     # Foreign Keys
-    vessel_id = Column(Integer, ForeignKey("vessels.id"), nullable=False)
-    loadport_id = Column(Integer, ForeignKey("ports.id"), nullable=False)
-    disport_id = Column(Integer, ForeignKey("ports.id"), nullable=False)
-    operator_id = Column(Integer, ForeignKey("operators.id"), nullable=False)
+    vessel_id = Column(
+        Integer, ForeignKey("vessels.id", ondelete="RESTRICT"), nullable=False
+    )
+    loadport_id = Column(
+        Integer, ForeignKey("ports.id", ondelete="RESTRICT"), nullable=False
+    )
+    disport_id = Column(
+        Integer, ForeignKey("ports.id", ondelete="RESTRICT"), nullable=False
+    )
+    operator_id = Column(
+        Integer,
+        ForeignKey("operators.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
     chain_id = Column(
-        UUID(as_uuid=True), ForeignKey("chains.id"), nullable=False
+        UUID(as_uuid=True),
+        ForeignKey("chains.id", ondelete="RESTRICT"),
+        nullable=False,
     )
 
     # Relationships
@@ -281,15 +309,30 @@ class Shipment(Base):
     chain = relationship("Chain", back_populates="shipments")
 
     # Related Models
-    bill_of_ladings = relationship("BillOfLading", back_populates="shipment")
-    coverages = relationship("Coverage", back_populates="shipment")
+    bill_of_ladings = relationship(
+        "BillOfLading",
+        back_populates="shipment",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    coverages = relationship(
+        "Coverage",
+        back_populates="shipment",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
 
     # Shipment state and timestamps
     status = Column(
         String(20), default="DRAFT"
     )  # Could be DRAFT, VALIDATED, etc.
     created_at = Column(DateTime, server_default=func.now(), nullable=False)
-    updated_at = Column(DateTime, server_default=func.now(), nullable=False)
+    updated_at = Column(
+        DateTime,
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
+    )
 
     def __repr__(self):
         return (
