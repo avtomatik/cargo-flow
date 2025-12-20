@@ -1,7 +1,7 @@
 from contextlib import asynccontextmanager
 from uuid import UUID
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, status
 from sqlalchemy.orm import Session
 
 from .database import init_db
@@ -40,7 +40,10 @@ def create_shipment(
     if shipment.chain_uuid:
         chain = get_chain(shipment.chain_uuid, db)
         if not chain:
-            raise HTTPException(status_code=400, detail="Chain not found")
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Chain not found",
+            )
     else:
         chain = None
 
@@ -54,7 +57,9 @@ def get_shipment(
 ):
     shipment = get_shipment(shipment_uuid, db)
     if not shipment:
-        raise HTTPException(status_code=404, detail="Shipment not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Shipment not found"
+        )
     return shipment
 
 
@@ -76,7 +81,9 @@ def get_chain(
 ):
     chain = get_chain(chain_uuid, db)
     if not chain:
-        raise HTTPException(status_code=404, detail="Chain not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Chain not found"
+        )
     return chain
 
 

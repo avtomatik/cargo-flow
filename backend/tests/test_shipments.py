@@ -1,5 +1,7 @@
 from uuid import UUID
 
+from fastapi import status
+
 
 def test_create_shipment_new_chain(
     client, sample_operator, sample_ports, sample_vessel
@@ -14,7 +16,7 @@ def test_create_shipment_new_chain(
     }
 
     response = client.post("/shipments/", json=payload)
-    assert response.status_code == 200
+    assert response.status_code == status.HTTP_200_OK
     data = response.json()
 
     # Check that UUIDs are generated
@@ -41,7 +43,7 @@ def test_create_shipment_existing_chain(
         "operator_id": sample_operator.id,
     }
     response1 = client.post("/shipments/", json=payload1)
-    assert response1.status_code == 200
+    assert response1.status_code == status.HTTP_200_OK
     chain_uuid = response1.json()["chain_uuid"]
 
     # Add another shipment to the same chain
@@ -76,7 +78,7 @@ def test_get_shipment(client, sample_operator, sample_ports, sample_vessel):
 
     # Retrieve shipment
     get_resp = client.get(f"/shipments/{shipment_uuid}")
-    assert get_resp.status_code == 200
+    assert get_resp.status_code == status.HTTP_200_OK
     data = get_resp.json()
     assert data["uuid"] == shipment_uuid
     assert data["deal_number"] == 2001
@@ -100,7 +102,7 @@ def test_list_shipments(client, sample_operator, sample_ports, sample_vessel):
 
     # List shipments
     list_resp = client.get("/shipments/")
-    assert list_resp.status_code == 200
+    assert list_resp.status_code == status.HTTP_200_OK
     data = list_resp.json()
     # Ensure all shipments are listed
     returned_uuids = [s["uuid"] for s in data]
@@ -121,5 +123,5 @@ def test_create_shipment_invalid_chain(
         "chain_uuid": "00000000-0000-0000-0000-000000000000",  # Non-existent
     }
     response = client.post("/shipments/", json=payload)
-    assert response.status_code == 400
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
     assert "Chain not found" in response.text
